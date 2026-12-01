@@ -49,17 +49,9 @@ Wichtig: Geht das Passwort verloren, kann niemand die Daten auf dem Server wiede
 
 Abgleich: Die zuletzt gespeicherte Änderung einer Position gewinnt. Ändern zwei Geräte dieselbe Position gleichzeitig, bleibt die spätere Änderung. Neue Käufe auf beiden Geräten bleiben immer beide erhalten.
 
-### Sync-Server einrichten (einmalig)
+### Sync-Server
 
-Der Server läuft als Cloudflare Worker mit Durable Objects im kostenlosen Tarif (`worker/`, `wrangler.toml`).
-
-1. Kostenloses Konto auf [dash.cloudflare.com](https://dash.cloudflare.com) anlegen und einmal **Workers & Pages** öffnen. Dort eine workers.dev-Subdomain wählen, falls gefragt.
-2. Unter **My Profile → API Tokens → Create Token** die Vorlage **„Edit Cloudflare Workers“** verwenden und den Token kopieren.
-3. Die **Account ID** steht auf der Workers-&-Pages-Übersicht rechts.
-4. Im GitHub-Repo unter **Settings → Secrets and variables → Actions** zwei Secrets anlegen: `CLOUDFLARE_API_TOKEN` und `CLOUDFLARE_ACCOUNT_ID`.
-5. Unter **Actions → Deploy to GitHub Pages → Run workflow** starten. Der Workflow veröffentlicht den Server und baut die App mit seiner Adresse.
-
-Ohne diese Secrets läuft die App wie bisher, nur ohne Sync.
+Der Server läuft als Cloudflare Worker mit Durable Objects im kostenlosen Tarif (`worker/`, `wrangler.toml`) unter https://gold-tracker.sattlerchristopher15.workers.dev. Cloudflare ist mit diesem Repo verbunden und veröffentlicht den Server bei jedem Push auf `main` neu. Die Server-Adresse steht im Workflow `.github/workflows/deploy.yml` (`VITE_SYNC_URL`); ohne sie wird die App ohne Sync gebaut.
 
 ## Entwicklung
 
