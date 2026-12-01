@@ -1,5 +1,5 @@
 # Sync server (Cloudflare Worker + Durable Objects, free plan). Deployed by .github/workflows/deploy.yml.
-name = "gold-tracker-sync"
+name = "gold-tracker"
 main = "worker/index.js"
 compatibility_date = "2025-11-01"
 workers_dev = true
