@@ -26,7 +26,9 @@ export default {
     if (!m) res = json(404, { error: 'Nicht gefunden.' });
     else if (!['GET', 'POST', 'PUT', 'DELETE'].includes(req.method)) res = json(405, { error: 'Methode nicht erlaubt.' });
     else if (Number(req.headers.get('content-length') || 0) > MAX_BODY) res = json(413, { error: 'Zu große Daten.' });
-    else res = await env.VAULT.get(env.VAULT.idFromName(m[1])).fetch(req);
+    else if (!(await (req.method === 'POST' ? env.CREATE_LIMITER : env.LIMITER).limit({ key: req.headers.get('cf-connecting-ip') || 'unknown' })).success) {
+      res = json(429, { error: 'Zu viele Anfragen, bitte kurz warten.' });
+    } else res = await env.VAULT.get(env.VAULT.idFromName(m[1])).fetch(req);
 
     res = new Response(res.body, res);
     for (const [k, v] of Object.entries(cors)) res.headers.set(k, v);

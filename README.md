@@ -42,6 +42,7 @@ So sind die Daten geschützt:
 - Die App verschlüsselt alles auf dem Gerät (AES-256-GCM), bevor es gesendet wird. Den Schlüssel leitet sie aus deinem Passwort ab (PBKDF2-SHA-256, 600.000 Durchläufe). Passwort und Schlüssel verlassen das Gerät nie.
 - Der Server speichert nur verschlüsselte Daten und einen Hashwert des Zugangsschlüssels. Wer an den Server herankommt, auch der Betreiber, sieht nur unlesbare Daten.
 - Ohne Passwort kann niemand lesen, schreiben oder löschen. Nach 10 Fehlversuchen sperrt der Server diesen Sync für 15 Minuten.
+- Pro Absender (IP-Adresse) nimmt der Server höchstens 60 Anfragen und 5 neue Syncs pro Minute an. Das bremst Versuche, den Server mit Anfragen zu überfluten.
 - Der Browser darf nur mit den Preis-APIs und dem Sync-Server sprechen und nur Skripte der App selbst ausführen (Content Security Policy).
 - Beispieldaten werden nie synchronisiert.
 

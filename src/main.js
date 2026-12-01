@@ -335,6 +335,7 @@ const actions = {
     render();
     toast('Beispieldaten geladen.');
   },
+  reload: () => location.reload(),
   'sync-now': () => runSync(true),
   'sync-copy': async () => {
     try {
@@ -456,7 +457,18 @@ async function init() {
   state.snap = snap ?? null;
   onRoute();
   loadPrice(false).finally(() => runSync(false));
-  if (import.meta.env.PROD && 'serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js');
+  if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+    // a new service worker takes over right away; the running page still has the old code, so offer a reload
+    let hadController = !!navigator.serviceWorker.controller; // the first takeover after a fresh install is not an update
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (hadController) $('update').hidden = false;
+      hadController = true;
+    });
+    navigator.serviceWorker.register('./sw.js').then((reg) => {
+      // an installed app resumed from the background does not reload, so check for updates on every return
+      document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && reg.update().catch(() => {}));
+    }).catch((e) => console.warn('Service Worker nicht registriert', e));
+  }
 }
 
 init().catch((e) => {

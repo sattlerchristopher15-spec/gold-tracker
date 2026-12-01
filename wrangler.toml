@@ -14,3 +14,19 @@ class_name = "Vault"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Vault"]
+
+# Per-IP limits per Cloudflare location, checked before a vault is touched. Normal use is a few requests per minute.
+[[ratelimits]]
+name = "LIMITER"
+namespace_id = "1001"
+[ratelimits.simple]
+limit = 60
+period = 60
+
+# Creating a new sync: at most 5 per minute per IP, against filling storage with empty vaults
+[[ratelimits]]
+name = "CREATE_LIMITER"
+namespace_id = "1002"
+[ratelimits.simple]
+limit = 5
+period = 60

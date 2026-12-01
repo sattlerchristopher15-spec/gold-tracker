@@ -35,7 +35,9 @@ export function priceBar(s) {
   else if (!s.snap) text = s.priceStatus === 'error' ? 'Kein Preis verfügbar, bitte später erneut versuchen.' : 'Noch kein Preis geladen.';
   else text = `Stand: ${f.dateTime(s.snap.fetchedAt)}`;
   const warn = s.priceStatus === 'error' && s.snap ? '<span class="warn">Aktualisierung fehlgeschlagen, letzter Preis</span>' : '';
-  return `<div class="pricebar"><div class="pricebar-text"><span class="muted small">${text}</span>${warn}</div>
+  const syncWarn = s.sync?.keys && s.sync.status === 'error'
+    ? `<a class="warn" href="#/einstellungen">Nicht synchronisiert${s.sync.lastSync ? ` seit ${f.dateTime(s.sync.lastSync)}` : ''}: ${esc(s.sync.error)}</a>` : '';
+  return `<div class="pricebar"><div class="pricebar-text"><span class="muted small">${text}</span>${warn}${syncWarn}</div>
 <button class="btn-icon ${s.priceStatus === 'loading' ? 'spin' : ''}" data-action="refresh" aria-label="Preis aktualisieren">${ICON.refresh}</button></div>`;
 }
 

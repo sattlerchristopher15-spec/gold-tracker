@@ -46,7 +46,7 @@ export function fromPayload(p) {
 
 const ERRORS = {
   400: 'Ungültige Anfrage an den Sync-Server.', 401: 'Sync-Passwort falsch.', 404: 'Sync-Code unbekannt oder Sync-Daten gelöscht.',
-  413: 'Datenmenge zu groß für den Sync.', 429: 'Zu viele Fehlversuche. Bitte 15 Minuten warten.',
+  413: 'Datenmenge zu groß für den Sync.', 429: 'Zu viele Anfragen oder Fehlversuche. Bitte einige Minuten warten.',
 };
 
 export function syncApi(base, vaultId, token, fetchFn = fetch) {

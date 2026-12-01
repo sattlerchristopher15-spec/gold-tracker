@@ -157,3 +157,10 @@ tr:last-child td { border: 0; }
 .ref { display: block; }
 h3 { font: 600 15px var(--head); margin: 0; }
 .code { display: block; margin-top: 4px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; font: 15px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--gold); word-break: break-all; user-select: all; }
+#update {
+  position: fixed; left: 16px; right: 16px; top: calc(env(safe-area-inset-top) + 8px); z-index: 15; max-width: 488px; margin: 0 auto;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 10px 10px 16px;
+  background: var(--card); border: 1px solid var(--gold); border-radius: var(--r); box-shadow: 0 4px 16px rgba(0, 0, 0, .4);
+}
+#update[hidden] { display: none; }
+a.warn { text-decoration: none; }
