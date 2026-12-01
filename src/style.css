@@ -164,3 +164,22 @@ h3 { font: 600 15px var(--head); margin: 0; }
 }
 #update[hidden] { display: none; }
 a.warn { text-decoration: none; }
+
+/* ---------- effects: each one reports a change or confirms a tap ---------- */
+main.enter { animation: screen-in .22s ease-out; }
+@keyframes screen-in { from { opacity: 0; transform: translateY(6px); } }
+
+.btn, .chip, .seg button, .btn-icon, .item, .metal, .tabbar a { transition: transform .12s ease, background-color .15s, border-color .15s; }
+.btn:active, .chip:active, .seg button:active, .btn-icon:active, a.item:active, button.metal:active, .tabbar a:active { transform: scale(.97); }
+
+.flash-up, .flash-down { border-radius: 6px; animation: flash 1.6s ease-out; }
+.flash-up { --flash: rgba(127, 214, 161, .28); --flash-text: var(--gain); }
+.flash-down { --flash: rgba(240, 160, 122, .28); --flash-text: var(--loss); }
+@keyframes flash { 0%, 25% { background: var(--flash); box-shadow: 0 0 0 4px var(--flash); color: var(--flash-text); } 100% { background: transparent; box-shadow: 0 0 0 4px transparent; } }
+
+.chart { animation: draw .9s ease-out; }
+@keyframes draw { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+
+#update:not([hidden]) { animation: drop-in .3s ease-out; }
+@keyframes drop-in { from { opacity: 0; transform: translateY(-12px); } }
+#toast { transition: opacity .2s, transform .25s cubic-bezier(.2, .9, .3, 1.2); }

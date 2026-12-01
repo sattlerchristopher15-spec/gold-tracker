@@ -10,6 +10,8 @@ const cls = (v) => (v > 0 ? 'gain' : v < 0 ? 'loss' : '');
 const round = (v, d = 2) => Math.round(v * 10 ** d) / 10 ** d;
 const daysAgo = (n) => f.localIsoDate(new Date(Date.now() - n * 864e5));
 const pressed = (on) => `aria-pressed="${on}"`;
+/** One-time highlight right after a new price arrived: green up, orange down. */
+const flash = (s, m) => (s.flash?.[m] ? `flash-${s.flash[m]}` : '');
 export const GROUPS_BY_METAL = { gold: ['phil', 'bar', 'trade', 'custom'], silver: ['phil', 'bar', 'custom'], platinum: ['phil', 'custom'] };
 
 const ICON = {
@@ -61,7 +63,7 @@ export function overview(c) {
   const p = portfolio(s.positions, bb);
   const hero = s.positions.length ? `<section class="card hero">
 <div class="label">Wert heute zum Ankaufspreis</div>
-<div class="big">${f.eur(p.value)}</div>
+<div class="big" data-count="${p.value ?? ''}">${f.eur(p.value)}</div>
 <div class="plline ${cls(p.pl)}">${f.signedEur(p.pl)} · ${f.signedPct(p.plPct)}</div>
 <dl class="kv">
 <div><dt>Investiert</dt><dd>${f.eur(p.invested)}</dd></div>
@@ -75,7 +77,7 @@ ${p.realized ? `<div><dt>Realisiert</dt><dd class="${cls(p.realized)}">${f.signe
     const factor = sideFactor(s, m);
     return `<button class="card metal" data-action="goto-price" data-value="${m}">
 <div class="metal-head"><span class="metal-name">${METAL_NAMES[m]}</span><span class="muted small">Ankauf/g</span></div>
-<div class="metal-price">${bb ? f.eur(bb[m]) : '–'}</div>
+<div class="metal-price ${flash(s, m)}">${bb ? f.eur(bb[m]) : '–'}</div>
 <div>${change(s, m, factor)}</div>
 ${lineChart(since.map((h) => h.perGram[m]).filter((v) => v != null), { spark: true, w: 100, h: 32, label: `Verlauf ${METAL_NAMES[m]} 30 Tage` })}
 </button>`;
@@ -239,7 +241,7 @@ export function price(c) {
   const pg = (m) => (s.snap ? s.snap.perGram[m] * sideFactor(s, m, side) : null);
   const cards = METALS.map((m) => `<div class="card metal static">
 <div class="metal-head"><span class="metal-name">${METAL_NAMES[m]}</span><span class="muted small">${side === 'sell' ? 'Verkauf' : 'Ankauf'}/g</span></div>
-<div class="metal-price">${f.eur(pg(m))}</div><div>${change(s, m, sideFactor(s, m, side))}</div></div>`).join('');
+<div class="metal-price ${flash(s, m)}">${f.eur(pg(m))}</div><div>${change(s, m, sideFactor(s, m, side))}</div></div>`).join('');
 
   const firstBuy = s.positions.map((p) => p.buyDate).sort()[0];
   const from = s.chartRange === 'first' ? (firstBuy ?? '0000') : daysAgo(Number(s.chartRange));

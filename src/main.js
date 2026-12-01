@@ -37,6 +37,7 @@ function render() {
     preis: () => v.price(c), einstellungen: () => v.settings(c),
   };
   app.innerHTML = (views[path] ?? (() => v.overview(c)))();
+  countUp();
   const tab = path === 'position' ? 'kaeufe' : views[path] ? path : '';
   document.querySelectorAll('.tabbar a').forEach((a) => (a.dataset.tab === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
 }
@@ -67,7 +68,33 @@ function onRoute() {
   state.saleOpen = false;
   render();
   window.scrollTo(0, 0);
+  // fade in on screen changes only, not on re-renders within a screen
+  app.classList.remove('enter');
+  void app.offsetWidth;
+  app.classList.add('enter');
 }
+
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+// Total value on the overview counts from the last shown amount to the new one.
+let shownValue = null;
+function countUp() {
+  const el = app.querySelector('[data-count]');
+  if (!el || el.dataset.count === '') return;
+  const to = Number(el.dataset.count), from = shownValue;
+  shownValue = to;
+  if (from == null || from === to || reducedMotion.matches) return;
+  const start = performance.now(), ms = 700;
+  const step = (now) => {
+    if (!el.isConnected) return;
+    const t = Math.min(1, (now - start) / ms), ease = 1 - (1 - t) ** 3;
+    el.textContent = f.eur(from + (to - from) * ease);
+    if (t < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+const buzz = () => navigator.vibrate?.(12); // Android only; iOS has no vibration API for web apps
 
 let toastTimer;
 function toast(msg) {
@@ -92,6 +119,13 @@ async function loadPrice(manual) {
   refresh();
   try {
     const snap = await fetchSpot();
+    if (state.snap) {
+      state.flash = {};
+      for (const m of METALS) {
+        const d = snap.perGram[m] - state.snap.perGram[m];
+        if (d) state.flash[m] = d > 0 ? 'up' : 'down';
+      }
+    }
     state.snap = snap;
     state.history = upsertHistory(state.history, snap);
     state.priceStatus = 'ok';
@@ -105,6 +139,7 @@ async function loadPrice(manual) {
     if (manual) toast(state.snap ? `Keine Verbindung zur Preisquelle. Angezeigt: Stand ${f.dateTime(state.snap.fetchedAt)}.` : 'Keine Verbindung zur Preisquelle.');
   }
   refresh();
+  state.flash = null;
 }
 
 // ---------- persistence helpers ----------
@@ -226,6 +261,7 @@ async function submitPurchase() {
     return err(`Speichern fehlgeschlagen: ${e.message}`);
   }
   location.hash = `#/position/${encodeURIComponent(pos.id)}`;
+  buzz();
   toast(existing ? 'Änderungen gespeichert.' : 'Kauf gespeichert.');
 }
 
@@ -245,6 +281,7 @@ async function submitSale(form) {
   }
   state.saleOpen = false;
   render();
+  buzz();
   toast('Verkauf gespeichert.');
 }
 
