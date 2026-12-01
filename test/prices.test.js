@@ -29,11 +29,11 @@ test('fetchSpot throws on HTTP error, network error or bad data', async () => {
   await assert.rejects(fetchSpot(fakeFetch({ ...OK, frankfurter: { rates: {} } })), /USD→EUR/);
 });
 
-test('isFresh: 5 minute window', () => {
+test('isFresh: 10 minute window', () => {
   const t = Date.parse('2026-12-01T09:00:00Z');
   const snap = { fetchedAt: '2026-12-01T09:00:00Z' };
-  assert.equal(isFresh(snap, t + 4 * 60e3), true);
-  assert.equal(isFresh(snap, t + 5 * 60e3), false);
+  assert.equal(isFresh(snap, t + 9 * 60e3), true);
+  assert.equal(isFresh(snap, t + 10 * 60e3), false);
   assert.equal(isFresh(null, t), false);
   assert.ok(OZ);
 });

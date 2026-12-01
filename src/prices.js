@@ -6,7 +6,7 @@ import { spotPerGram } from './calc.js';
 import { localIsoDate } from './format.js';
 
 export const SOURCE = 'gold-api.com (Spot USD) · EZB-Kurs via frankfurter.dev';
-export const MIN_INTERVAL_MS = 5 * 60 * 1000;
+export const MIN_INTERVAL_MS = 10 * 60 * 1000;
 const SYMBOLS = { gold: 'XAU', silver: 'XAG', platinum: 'XPT' };
 
 async function getJson(fetchFn, url) {
@@ -33,5 +33,5 @@ export async function fetchSpot(fetchFn = fetch, now = new Date()) {
   return { date: localIsoDate(now), fetchedAt: now.toISOString(), source: SOURCE, perGram };
 }
 
-/** True while the last snapshot is younger than 5 minutes: no new request then, not even on button press. */
+/** True while the last snapshot is younger than 10 minutes: no new request then, not even on button press. */
 export const isFresh = (snap, now = Date.now()) => !!snap && now - Date.parse(snap.fetchedAt) < MIN_INTERVAL_MS;

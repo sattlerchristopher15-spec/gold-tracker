@@ -84,7 +84,7 @@ function countUp() {
   const to = Number(el.dataset.count), from = shownValue;
   shownValue = to;
   if (from == null || from === to || reducedMotion.matches) return;
-  const start = performance.now(), ms = 700;
+  const start = performance.now(), ms = 1400;
   const step = (now) => {
     if (!el.isConnected) return;
     const t = Math.min(1, (now - start) / ms), ease = 1 - (1 - t) ** 3;
