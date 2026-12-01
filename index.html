@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="de-AT">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Gold-Tracker</title>
+  <meta name="description" content="Edelmetallkäufe erfassen und sehen, was sie heute beim Verkauf in Österreich wert sind.">
+  <meta name="theme-color" content="#14130F">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Gold-Tracker">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png">
+</head>
+<body>
+  <main id="app" aria-live="polite"></main>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <nav class="tabbar" aria-label="Navigation">
+    <a href="#/" data-tab=""><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg><span>Übersicht</span></a>
+    <a href="#/kaeufe" data-tab="kaeufe"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>Käufe</span></a>
+    <a href="#/erfassen" data-tab="erfassen" class="tab-add" aria-label="Kauf erfassen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></a>
+    <a href="#/preis" data-tab="preis"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18l5-6 4 3 7-9"/></svg><span>Preis</span></a>
+    <a href="#/einstellungen" data-tab="einstellungen"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg><span>Einstellungen</span></a>
+  </nav>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
