@@ -16,4 +16,18 @@ const serviceWorker = {
   },
 };
 
-export default defineConfig({ base: './', plugins: [serviceWorker] });
+// Content Security Policy: scripts only from the app itself, network only to the price APIs and the sync server.
+const syncUrl = process.env.VITE_SYNC_URL || '';
+if (syncUrl && !/^(https:\/\/|http:\/\/(localhost|127\.0\.0\.1)[:/])/.test(syncUrl)) throw new Error('VITE_SYNC_URL must be https');
+const csp = [
+  "default-src 'self'", "script-src 'self'", "style-src 'self'", "img-src 'self' data:", "font-src 'self'",
+  `connect-src 'self' https://api.gold-api.com https://api.frankfurter.dev${syncUrl ? ` ${new URL(syncUrl).origin}` : ''}`,
+  "manifest-src 'self'", "worker-src 'self'", "object-src 'none'", "base-uri 'none'", "form-action 'none'",
+].join('; ');
+const contentSecurityPolicy = {
+  name: 'csp',
+  apply: 'build',
+  transformIndexHtml: (html) => html.replace('<meta charset="utf-8">', `<meta charset="utf-8">\n  <meta http-equiv="Content-Security-Policy" content="${csp}">`),
+};
+
+export default defineConfig({ base: './', plugins: [serviceWorker, contentSecurityPolicy] });

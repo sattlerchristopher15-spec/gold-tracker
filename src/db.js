@@ -32,12 +32,23 @@ export const putMany = (store, items) => tx(store, 'readwrite', (s) => { items.f
 export const delMany = (store, keys) => tx(store, 'readwrite', (s) => { keys.forEach((k) => s.delete(k)); });
 export const put = (store, item) => putMany(store, [item]);
 
-/** Replace everything in one transaction (backup import): all or nothing. */
-export const replaceAll = ({ positions, history, settings, snap }) =>
+/** Replace all app data in one transaction (backup import): all or nothing. Sync keys in kv stay. */
+export const replaceAll = ({ positions, history, settings, snap, deleted }) =>
   tx(['positions', 'history', 'kv'], 'readwrite', (p, h, kv) => {
-    p.clear(); h.clear(); kv.clear();
+    p.clear(); h.clear();
     positions.forEach((x) => p.put(x));
     history.forEach((x) => h.put(x));
     kv.put(settings, 'settings');
-    if (snap) kv.put(snap, 'snap');
+    kv.put(deleted, 'deleted');
+    if (snap) kv.put(snap, 'snap'); else kv.delete('snap');
+  });
+
+/** Write a sync result in one transaction. */
+export const syncWrite = ({ delIds, positions, history, deleted, settings }) =>
+  tx(['positions', 'history', 'kv'], 'readwrite', (p, h, kv) => {
+    delIds.forEach((id) => p.delete(id));
+    positions.forEach((x) => p.put(x));
+    history.forEach((x) => h.put(x));
+    kv.put(deleted, 'deleted');
+    if (settings) kv.put(settings, 'settings');
   });

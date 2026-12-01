@@ -9,11 +9,15 @@ import * as f from './format.js';
 import * as v from './views.js';
 import { makeSample } from './sample.js';
 import { backupData, validateBackup, purchasesCsv, salesCsv } from './backup.js';
+import { syncOnce, syncApi, mergeData, aadFor, createVault, joinVault } from './sync.js';
+
+const SYNC_URL = import.meta.env.VITE_SYNC_URL || ''; // empty: sync not offered
 
 const state = {
   positions: [], history: [], settings: { margins: structuredClone(DEFAULT_MARGINS) }, snap: null,
   priceStatus: 'idle', filter: 'all', sort: 'date', priceSide: 'buyback', chartMetal: 'gold', chartRange: '30',
   draft: null, saleOpen: false, cal: { productId: 'phil-gold-1 oz', price: '' },
+  deleted: {}, syncUrl: SYNC_URL, sync: { keys: null, status: 'idle', lastSync: null, error: '' },
 };
 const app = document.getElementById('app');
 const ctx = () => ({ s: state, bb: state.snap ? pricesPerGram(state.snap.perGram, state.settings.margins) : null });
@@ -93,6 +97,7 @@ async function loadPrice(manual) {
     state.priceStatus = 'ok';
     await db.putKv('snap', snap);
     await db.put('history', snap);
+    scheduleSync();
     if (manual) toast('Preis aktualisiert.');
   } catch (e) {
     console.warn('Preisabfrage fehlgeschlagen', e);
@@ -104,11 +109,75 @@ async function loadPrice(manual) {
 
 // ---------- persistence helpers ----------
 async function savePosition(pos) {
+  pos = { ...pos, updatedAt: Date.now() };
   await db.put('positions', pos);
   const i = state.positions.findIndex((p) => p.id === pos.id);
   if (i >= 0) state.positions[i] = pos; else state.positions.push(pos);
+  scheduleSync();
 }
-const saveSettings = () => db.putKv('settings', state.settings);
+async function saveSettings() {
+  state.settings.updatedAt = Date.now();
+  await db.putKv('settings', state.settings);
+  scheduleSync();
+}
+
+// ---------- device sync ----------
+const localSyncData = () => ({
+  positions: state.positions.filter((p) => !p.sample), deleted: state.deleted,
+  history: state.history.filter((h) => !h.sample), settings: state.settings,
+});
+
+/** Apply a sync result. Merges again with the current state, so edits made during the request are kept. */
+function applyMerged(fromSync) {
+  const m = mergeData(localSyncData(), fromSync);
+  const keep = new Set(m.positions.map((p) => p.id));
+  const delIds = state.positions.filter((p) => !p.sample && !keep.has(p.id)).map((p) => p.id);
+  const realDates = new Set(m.history.map((h) => h.date));
+  state.positions = [...m.positions, ...state.positions.filter((p) => p.sample)];
+  state.history = [...m.history, ...state.history.filter((h) => h.sample && !realDates.has(h.date))].sort((a, b) => a.date.localeCompare(b.date));
+  state.deleted = m.deleted;
+  if (m.settings) state.settings = m.settings;
+  return db.syncWrite({ delIds, positions: m.positions, history: m.history, deleted: m.deleted, settings: m.settings });
+}
+
+let syncTimer;
+function scheduleSync() {
+  if (!state.sync.keys) return;
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(() => runSync(false), 1500);
+}
+
+async function runSync(manual) {
+  const k = state.sync.keys;
+  if (!k || !SYNC_URL) return;
+  if (state.sync.status === 'running') return scheduleSync();
+  state.sync.status = 'running';
+  refresh();
+  try {
+    await syncOnce({ api: syncApi(SYNC_URL, k.vaultId, k.token), key: k.key, aad: aadFor(k.vaultId), getLocal: localSyncData, applyMerged });
+    state.sync = { ...state.sync, status: 'ok', error: '', lastSync: new Date().toISOString() };
+    await db.putKv('lastSync', state.sync.lastSync);
+    if (manual) toast('Synchronisiert.');
+  } catch (e) {
+    state.sync = { ...state.sync, status: 'error', error: e.message };
+    if (manual) toast(e.message);
+  }
+  refresh();
+}
+
+async function connectSync(keys) {
+  await db.putKv('syncKeys', keys);
+  state.sync = { keys, status: 'idle', lastSync: null, error: '' };
+  await runSync(false);
+  render();
+  toast(state.sync.status === 'ok' ? 'Sync eingerichtet.' : `Sync eingerichtet, Abgleich fehlgeschlagen: ${state.sync.error}`);
+}
+
+async function stopSync() {
+  await db.delMany('kv', ['syncKeys', 'lastSync']);
+  state.sync = { keys: null, status: 'idle', lastSync: null, error: '' };
+  render();
+}
 
 function download(name, text, type) {
   const url = URL.createObjectURL(new Blob([text], { type }));
@@ -179,6 +248,32 @@ async function submitSale(form) {
   toast('Verkauf gespeichert.');
 }
 
+/** Runs a slow sync setup with the submit button disabled; errors go to #sync-error. */
+async function busy(form, fn) {
+  const btn = form.querySelector('button[type=submit]'), label = btn.textContent;
+  $('sync-error').textContent = '';
+  btn.disabled = true;
+  btn.textContent = 'Bitte warten …';
+  try {
+    await fn();
+  } catch (e) {
+    if ($('sync-error')) $('sync-error').textContent = e.message;
+  } finally {
+    if (btn.isConnected) { btn.disabled = false; btn.textContent = label; }
+  }
+}
+
+function submitSyncCreate(form) {
+  return busy(form, async () => {
+    if (form.pass.value !== form.pass2.value) throw new Error('Die beiden Passwörter stimmen nicht überein.');
+    await connectSync(await createVault(SYNC_URL, form.pass.value));
+  });
+}
+
+function submitSyncJoin(form) {
+  return busy(form, async () => connectSync(await joinVault(SYNC_URL, form.code.value, form.pass.value)));
+}
+
 // ---------- events ----------
 const actions = {
   refresh: () => loadPrice(true),
@@ -200,6 +295,9 @@ const actions = {
     if (!confirm(`„${pos.name}“ wirklich löschen?${pos.sales?.length ? ' Die Verkäufe dieser Position werden mitgelöscht.' : ''}`)) return;
     await db.delMany('positions', [pos.id]);
     state.positions = state.positions.filter((p) => p !== pos);
+    state.deleted = { ...state.deleted, [pos.id]: Date.now() };
+    await db.putKv('deleted', state.deleted);
+    scheduleSync();
     location.hash = '#/kaeufe';
     toast('Position gelöscht.');
   },
@@ -236,6 +334,27 @@ const actions = {
     state.history = [...state.history, ...extra].sort((a, b) => a.date.localeCompare(b.date));
     render();
     toast('Beispieldaten geladen.');
+  },
+  'sync-now': () => runSync(true),
+  'sync-copy': async () => {
+    try {
+      await navigator.clipboard.writeText(state.sync.keys.vaultId);
+      toast('Sync-Code kopiert.');
+    } catch {
+      toast('Kopieren nicht möglich, bitte den Code abschreiben.');
+    }
+  },
+  'sync-stop': async () => {
+    if (!confirm('Sync auf diesem Gerät beenden? Deine Daten bleiben auf dem Gerät, werden aber nicht mehr abgeglichen.')) return;
+    await stopSync();
+    toast('Sync auf diesem Gerät beendet.');
+  },
+  'sync-delete': async () => {
+    if (!confirm('Sync-Daten endgültig vom Server löschen? Alle verbundenen Geräte behalten ihre Daten, gleichen aber nicht mehr ab.')) return;
+    const k = state.sync.keys;
+    await syncApi(SYNC_URL, k.vaultId, k.token).remove();
+    await stopSync();
+    toast('Sync-Daten auf dem Server gelöscht.');
   },
   'sample-remove': async () => {
     await db.delMany('positions', state.positions.filter((p) => p.sample).map((p) => p.id));
@@ -291,9 +410,16 @@ document.addEventListener('change', async (e) => {
     try {
       const data = validateBackup(JSON.parse(await t.files[0].text()));
       const n = data.positions.length;
-      if (!confirm(`Sicherung mit ${n} Positionen und ${data.history.length} Kurstagen einspielen? Alle aktuellen Daten auf diesem Gerät werden ersetzt.`)) return;
-      await db.replaceAll(data);
-      Object.assign(state, { positions: data.positions, history: data.history.sort((a, b) => a.date.localeCompare(b.date)), settings: data.settings, snap: data.snap });
+      if (!confirm(`Sicherung mit ${n} Positionen und ${data.history.length} Kurstagen einspielen? Alle aktuellen Daten auf diesem Gerät werden ersetzt${state.sync.keys ? ', auch auf deinen verbundenen Geräten' : ''}.`)) return;
+      // the import replaces everything: positions not in the file become deletions, imported ones the newest version
+      const now = Date.now();
+      const deleted = { ...state.deleted };
+      for (const p of state.positions) if (!p.sample && !data.positions.some((x) => x.id === p.id)) deleted[p.id] = now;
+      data.positions = data.positions.map((p) => ({ ...p, updatedAt: now }));
+      data.settings.updatedAt = now;
+      await db.replaceAll({ ...data, deleted });
+      Object.assign(state, { positions: data.positions, history: data.history.sort((a, b) => a.date.localeCompare(b.date)), settings: data.settings, snap: data.snap, deleted });
+      scheduleSync();
       render();
       toast('Sicherung eingespielt.');
     } catch (err) {
@@ -307,23 +433,29 @@ document.addEventListener('change', async (e) => {
 document.addEventListener('submit', (e) => {
   e.preventDefault();
   const form = e.target;
-  const run = form.dataset.form === 'purchase' ? submitPurchase() : form.dataset.form === 'sale' ? submitSale(form) : null;
-  Promise.resolve(run).catch((err) => toast(`Fehler: ${err.message}`));
+  const forms = { purchase: submitPurchase, sale: submitSale, 'sync-create': submitSyncCreate, 'sync-join': submitSyncJoin };
+  Promise.resolve(forms[form.dataset.form]?.(form)).catch((err) => toast(`Fehler: ${err.message}`));
 });
 
 window.addEventListener('hashchange', onRoute);
-document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && loadPrice(false));
+document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && loadPrice(false).finally(() => runSync(false)));
 
 // ---------- start ----------
 async function init() {
   navigator.storage?.persist?.(); // ask the browser not to evict local data
-  const [positions, history, settings, snap] = await Promise.all([db.getAll('positions'), db.getAll('history'), db.getKv('settings'), db.getKv('snap')]);
+  const [positions, history, settings, snap, deleted, syncKeys, lastSync] = await Promise.all([db.getAll('positions'), db.getAll('history'),
+    db.getKv('settings'), db.getKv('snap'), db.getKv('deleted'), db.getKv('syncKeys'), db.getKv('lastSync')]);
+  state.deleted = deleted ?? {};
+  if (syncKeys && SYNC_URL) state.sync = { keys: syncKeys, status: 'idle', lastSync: lastSync ?? null, error: '' };
   state.positions = positions;
   state.history = history.sort((a, b) => a.date.localeCompare(b.date));
-  if (settings) for (const m of METALS) state.settings.margins[m] = { ...DEFAULT_MARGINS[m], ...settings.margins?.[m] };
+  if (settings) {
+    for (const m of METALS) state.settings.margins[m] = { ...DEFAULT_MARGINS[m], ...settings.margins?.[m] };
+    if (settings.updatedAt) state.settings.updatedAt = settings.updatedAt;
+  }
   state.snap = snap ?? null;
   onRoute();
-  loadPrice(false);
+  loadPrice(false).finally(() => runSync(false));
   if (import.meta.env.PROD && 'serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js');
 }
 

@@ -297,9 +297,50 @@ export function settings(c) {
 <label class="btn file-btn">Sicherung importieren (JSON)<input type="file" accept="application/json,.json" data-field="import" hidden></label>
 <button class="btn" data-action="export-csv-buys">Käufe als CSV</button>
 <button class="btn" data-action="export-csv-sales">Verkäufe als CSV</button></section>
+${syncSection(s)}
 <h2 class="section">Testen</h2>
 <section class="card stack">${hasSample
     ? '<button class="btn danger" data-action="sample-remove">Beispieldaten entfernen</button><p class="muted small">Entfernt nur Beispiel-Käufe und Beispiel-Kurse, deine eigenen Daten bleiben.</p>'
     : '<button class="btn" data-action="sample-load">Beispieldaten laden</button><p class="muted small">Fügt 5 Beispiel-Käufe und einen Kursverlauf über 14 Monate hinzu. Lässt sich wieder entfernen.</p>'}</section>
 <p class="muted small center">Gold-Tracker · Preise: ${SOURCE} · keine Anmeldung, kein Tracking</p>`;
+}
+
+function syncSection(s) {
+  if (!s.syncUrl) return '';
+  const k = s.sync.keys;
+  if (!k) {
+    return `<h2 class="section">Geräte-Sync</h2>
+<section class="card stack">
+<p class="muted small">Gleicht deine Daten zwischen deinen Geräten ab. Die App verschlüsselt alles auf dem Gerät mit deinem Sync-Passwort, bevor es gesendet wird. Der Server speichert nur unlesbare Daten, auch der Betreiber kann sie nicht lesen. Ohne das Passwort lassen sich die Daten nicht wiederherstellen, bewahre es gut auf (z. B. im Passwort-Manager).</p>
+<form class="stack" data-form="sync-create" novalidate>
+<h3>Neuen Sync starten</h3>
+<input type="text" name="username" autocomplete="username" value="Gold-Tracker Sync" hidden>
+<label>Sync-Passwort (mindestens 12 Zeichen)<input type="password" name="pass" autocomplete="new-password" minlength="12" required></label>
+<label>Passwort wiederholen<input type="password" name="pass2" autocomplete="new-password" required></label>
+<button class="btn primary" type="submit">Sync starten</button>
+</form>
+<form class="stack" data-form="sync-join" novalidate>
+<h3>Mit einem Gerät verbinden, das schon synchronisiert</h3>
+<input type="text" name="username" autocomplete="username" value="Gold-Tracker Sync" hidden>
+<label>Sync-Code<input type="text" name="code" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="22 Zeichen vom anderen Gerät"></label>
+<label>Sync-Passwort<input type="password" name="pass" autocomplete="current-password" required></label>
+<button class="btn" type="submit">Verbinden</button>
+<p class="muted small">Käufe, die schon auf diesem Gerät sind, bleiben erhalten und werden mit abgeglichen.</p>
+</form>
+<p class="error" id="sync-error" role="alert"></p>
+</section>`;
+  }
+  const status = s.sync.status === 'running' ? 'Synchronisiert gerade …'
+    : s.sync.status === 'error' ? `<span class="loss">Nicht synchronisiert: ${esc(s.sync.error)}</span>`
+      : s.sync.lastSync ? `Zuletzt synchronisiert: ${f.dateTime(s.sync.lastSync)}` : 'Noch nicht synchronisiert.';
+  return `<h2 class="section">Geräte-Sync</h2>
+<section class="card stack">
+<p class="small">${status}</p>
+<div><div class="muted small">Sync-Code für weitere Geräte (zusammen mit deinem Passwort eingeben)</div>
+<code class="code">${esc(k.vaultId)}</code></div>
+<button class="btn" data-action="sync-copy">Sync-Code kopieren</button>
+<button class="btn primary" data-action="sync-now">Jetzt synchronisieren</button>
+<button class="btn ghost" data-action="sync-stop">Sync auf diesem Gerät beenden</button>
+<button class="btn danger" data-action="sync-delete">Sync-Daten vom Server löschen</button>
+</section>`;
 }

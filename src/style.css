@@ -155,3 +155,5 @@ tr:last-child td { border: 0; }
 
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 .ref { display: block; }
+h3 { font: 600 15px var(--head); margin: 0; }
+.code { display: block; margin-top: 4px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; font: 15px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--gold); word-break: break-all; user-select: all; }

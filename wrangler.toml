@@ -1,0 +1,16 @@
+# Sync server (Cloudflare Worker + Durable Objects, free plan). Deployed by .github/workflows/deploy.yml.
+name = "gold-tracker-sync"
+main = "worker/index.js"
+compatibility_date = "2025-11-01"
+workers_dev = true
+
+[vars]
+ALLOWED_ORIGIN = "https://sattlerchristopher15-spec.github.io"
+
+[[durable_objects.bindings]]
+name = "VAULT"
+class_name = "Vault"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Vault"]

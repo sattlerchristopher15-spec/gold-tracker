@@ -31,6 +31,7 @@ export function validateBackup(d) {
       id: p.id, productId: p.productId ?? null, name: String(p.name ?? ''), metal: p.metal, kind: p.kind === 'bar' ? 'bar' : 'coin',
       fineGrams: p.fineGrams, fineness: num(p.fineness) ? p.fineness : null, qty: p.qty, buyDate: p.buyDate, paidTotal: p.paidTotal,
       dealer: String(p.dealer ?? ''), note: String(p.note ?? ''), buybackOverride: p.buybackOverride ?? null, sales,
+      ...(num(p.updatedAt) ? { updatedAt: p.updatedAt } : {}),
       ...(p.sample ? { sample: true } : {}),
     };
     if (soldQty(clean) > clean.qty) fail(`${where}: mehr verkauft als gekauft.`);
@@ -46,7 +47,8 @@ export function validateBackup(d) {
     if (x && num(x.discount) && num(x.premium)) margins[m] = { discount: x.discount, premium: x.premium };
   }
   const snap = d.snap?.perGram && Object.values(d.snap.perGram).every(num) ? d.snap : null;
-  return { positions, history, settings: { margins }, snap };
+  const settings = { margins, ...(num(d.settings?.updatedAt) ? { updatedAt: d.settings.updatedAt } : {}) };
+  return { positions, history, settings, snap };
 }
 
 const r2 = (v) => (v == null ? null : Math.round(v * 100) / 100);
