@@ -183,3 +183,5 @@ main.enter { animation: screen-in .45s ease-out; }
 #update:not([hidden]) { animation: drop-in .5s ease-out; }
 @keyframes drop-in { from { opacity: 0; transform: translateY(-12px); } }
 #toast { transition: opacity .2s, transform .25s cubic-bezier(.2, .9, .3, 1.2); }
+.pd-row { display: grid; grid-template-columns: 1fr 84px auto auto; gap: 8px; align-items: center; }
+.pd-row .btn-icon { font-size: 20px; }

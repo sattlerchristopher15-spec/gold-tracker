@@ -138,3 +138,28 @@ test('format de-AT', () => {
   assert.ok(Number.isNaN(f.parseNumber('abc')));
   assert.equal(f.toCsv([['Name', 'Wert'], ['Phil; 1 oz', 3793.92]]), '﻿Name;Wert\r\n"Phil; 1 oz";3793,92');
 });
+
+test('own discount per product wins over the metal discount', () => {
+  const bb = c.pricesPerGram({ gold: 100, silver: 1 }, c.DEFAULT_MARGINS, 'buyback', { 'phil-gold-1/25 oz': { metal: 'gold', discount: 0.06 } });
+  near(bb.byProduct['phil-gold-1/25 oz'], 94);
+  near(bb.gold, 99.5);
+  const small = pos({ productId: 'phil-gold-1/25 oz', fineGrams: c.OZ / 25, qty: 25, paidTotal: 3000 });
+  near(c.pieceValue(small, bb), (c.OZ / 25) * 94);
+  near(c.pieceValue(pos(), bb), c.OZ * 99.5); // 1 oz has no own discount → metal
+  assert.equal(c.pricesPerGram({ gold: 100 }, c.DEFAULT_MARGINS, 'sell').byProduct, undefined);
+});
+
+test('blended discount weights by spot value and skips own buyback values', () => {
+  const perGram = { gold: 100, silver: 1, platinum: 40 };
+  const bb = c.pricesPerGram(perGram, c.DEFAULT_MARGINS, 'buyback', { 'phil-gold-1/25 oz': { metal: 'gold', discount: 0.06 } });
+  const big = pos({ id: 'a', qty: 1 }); // 1 oz at 0,5 %
+  const small = pos({ id: 'b', productId: 'phil-gold-1/25 oz', fineGrams: c.OZ / 25, qty: 25 }); // also 1 oz in total, at 6 %
+  near(c.blendedDiscount([big, small], perGram, bb), (0.005 + 0.06) / 2);
+  const silver = pos({ id: 's', metal: 'silver', productId: 'phil-silver-1 oz', fineGrams: c.OZ * 0.999, qty: 10 });
+  near(c.blendedDiscount([big, small, silver], perGram, bb, 'silver'), 0.05);
+  near(c.blendedDiscount([big, pos({ id: 'o', buybackOverride: 9999 })], perGram, bb), 0.005);
+  const sold = c.addSale(small, { id: 'x', date: '2026-01-01', qty: 25, received: 1 });
+  near(c.blendedDiscount([big, sold], perGram, bb), 0.005); // sold pieces do not count
+  assert.equal(c.blendedDiscount([], perGram, bb), null);
+  assert.equal(c.blendedDiscount([big], null, null), null);
+});

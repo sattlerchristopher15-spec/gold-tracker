@@ -8,6 +8,7 @@
 //             buybackOverride: EUR per piece | null  (own Ankaufswert, e.g. collector coins),
 //             sales: [ { id, date:'YYYY-MM-DD', qty, received (EUR) } ] }
 // Settings  { margins: { gold: { discount, premium }, silver: {...}, platinum: {...} } }  fractions, 0.005 = 0,5 %
+//           productDiscounts: { [productId]: { metal, discount } }  own discount per template, wins over the metal's
 // Snapshot  { date:'YYYY-MM-DD', fetchedAt: ISO string, source, perGram: { gold, silver, platinum } }  spot EUR/g
 //           price history = one snapshot per day, the last fetch of a day wins.
 
@@ -23,12 +24,17 @@ export const spotPerGram = (perOz) => perOz / OZ;
 export const buybackPrice = (spotG, discount) => spotG * (1 - discount);
 export const sellPrice = (spotG, premium) => spotG * (1 + premium);
 
-/** Ankauf (side 'buyback') or Verkauf (side 'sell') price per gram for every metal. */
-export function pricesPerGram(perGram, margins, side = 'buyback') {
+/** Ankauf (side 'buyback') or Verkauf (side 'sell') price per gram for every metal.
+ *  Ankauf also carries byProduct: the price per gram for products with their own discount. */
+export function pricesPerGram(perGram, margins, side = 'buyback', productDiscounts = {}) {
   const out = {};
   for (const [metal, spot] of Object.entries(perGram)) {
     const m = margins[metal];
     out[metal] = side === 'sell' ? sellPrice(spot, m.premium) : buybackPrice(spot, m.discount);
+  }
+  if (side === 'buyback') {
+    out.byProduct = {};
+    for (const [id, p] of Object.entries(productDiscounts)) if (perGram[p.metal] != null) out.byProduct[id] = buybackPrice(perGram[p.metal], p.discount);
   }
   return out;
 }
@@ -40,8 +46,21 @@ export const costPerPiece = (pos) => pos.paidTotal / pos.qty;
 /** Value of one piece today: own override, else fine weight × Ankaufspreis/g. null if no price known. */
 export function pieceValue(pos, buybackG) {
   if (pos.buybackOverride != null) return pos.buybackOverride;
-  const g = buybackG?.[pos.metal];
+  const g = buybackG?.byProduct?.[pos.productId] ?? buybackG?.[pos.metal];
   return g == null ? null : pos.fineGrams * g;
+}
+
+/** Blended discount of the open pieces, weighted by their spot value: 1 − value at Ankauf ÷ value at spot.
+ *  Pieces with an own buyback value are left out (that value is no discount). null when nothing is left. */
+export function blendedDiscount(positions, perGram, buybackG, metal) {
+  let spot = 0, value = 0;
+  for (const p of positions) {
+    if (p.buybackOverride != null || (metal && p.metal !== metal) || perGram?.[p.metal] == null) continue;
+    const open = openQty(p);
+    spot += open * p.fineGrams * perGram[p.metal];
+    value += open * (pieceValue(p, buybackG) ?? 0);
+  }
+  return spot ? 1 - value / spot : null;
 }
 
 const pct = (part, base) => (base ? (part / base) * 100 : 0);

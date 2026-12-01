@@ -43,3 +43,12 @@ test('sample data is flagged and consistent', () => {
   assert.equal(history.at(-1).perGram.gold, 100);
   assert.doesNotThrow(() => validateBackup({ app: 'gold-tracker', positions, history }));
 });
+
+test('product discounts survive backup and sync validation, invalid ones are dropped', () => {
+  const settings = { margins: DEFAULT_MARGINS, updatedAt: 5, productDiscounts: {
+    'phil-gold-1/25 oz': { metal: 'gold', discount: 0.06 }, kaputt: { metal: 'kupfer', discount: 0.1 }, zuviel: { metal: 'gold', discount: 3 } } };
+  const back = validateBackup({ app: 'gold-tracker', positions: [], history: [], settings });
+  assert.deepEqual(back.settings.productDiscounts, { 'phil-gold-1/25 oz': { metal: 'gold', discount: 0.06 } });
+  assert.equal(back.settings.updatedAt, 5);
+  assert.deepEqual(validateBackup({ app: 'gold-tracker', positions: [], history: [] }).settings.productDiscounts, {});
+});

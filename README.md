@@ -4,7 +4,7 @@ Web-App (PWA) für Edelmetallkäufe: Gold, Silber und Platin erfassen und sehen,
 
 - Daten bleiben nur auf deinem Gerät (IndexedDB). Kein Login, kein Backend, kein Tracking, die Schriften liegen in der App selbst.
 - Preise: Spotpreis in USD von [gold-api.com](https://gold-api.com), umgerechnet mit dem EZB-Kurs über [frankfurter.dev](https://frankfurter.dev). Beide ohne API-Key. Abgefragt wird beim Start und per Button, höchstens alle 10 Minuten.
-- Ankaufspreis = Spot/g × (1 − Abschlag), Verkaufspreis = Spot/g × (1 + Aufschlag). Standard: Gold 0,5 % / 0,5 %, Silber und Platin je 5 % / 5 %. In den Einstellungen änderbar oder per Kalibrierung aus dem echten Ankaufspreis deines Händlers.
+- Ankaufspreis = Spot/g × (1 − Abschlag), Verkaufspreis = Spot/g × (1 + Aufschlag). Standard: Gold 0,5 % / 0,5 %, Silber und Platin je 5 % / 5 %. In den Einstellungen änderbar. Per Kalibrierung aus dem echten Ankaufspreis deines Händlers bekommt ein einzelnes Produkt einen eigenen Abschlag (z. B. 1/25 oz höher als 1 oz). Die App zeigt den Mischabschlag deines Bestands, gewichtet nach dem Spotwert der Positionen.
 - Offline öffnet sich die App mit dem zuletzt geladenen Preis und zeigt dessen Zeitstempel („Stand: …“).
 
 **App-Adresse:** https://sattlerchristopher15-spec.github.io/gold-tracker/

@@ -14,13 +14,13 @@ import { syncOnce, syncApi, mergeData, aadFor, createVault, joinVault } from './
 const SYNC_URL = import.meta.env.VITE_SYNC_URL || ''; // empty: sync not offered
 
 const state = {
-  positions: [], history: [], settings: { margins: structuredClone(DEFAULT_MARGINS) }, snap: null,
+  positions: [], history: [], settings: { margins: structuredClone(DEFAULT_MARGINS), productDiscounts: {} }, snap: null,
   priceStatus: 'idle', filter: 'all', sort: 'date', priceSide: 'buyback', chartMetal: 'gold', chartRange: '30',
   draft: null, saleOpen: false, cal: { productId: 'phil-gold-1 oz', price: '' },
   deleted: {}, syncUrl: SYNC_URL, sync: { keys: null, status: 'idle', lastSync: null, error: '' },
 };
 const app = document.getElementById('app');
-const ctx = () => ({ s: state, bb: state.snap ? pricesPerGram(state.snap.perGram, state.settings.margins) : null });
+const ctx = () => ({ s: state, bb: state.snap ? pricesPerGram(state.snap.perGram, state.settings.margins, 'buyback', state.settings.productDiscounts) : null });
 const $ = (id) => document.getElementById(id);
 
 // ---------- routing & rendering ----------
@@ -349,14 +349,22 @@ const actions = {
     const price = f.parseNumber(state.cal.price);
     try {
       const d = calibrateDiscount(price, p.fineGrams, state.snap?.perGram[p.metal]);
-      state.settings.margins[p.metal].discount = d;
+      state.settings.productDiscounts = { ...state.settings.productDiscounts, [p.id]: { metal: p.metal, discount: d } };
       await saveSettings();
       state.cal.price = '';
       render();
-      toast(`Abschlag für ${METAL_NAMES[p.metal]} auf ${f.num(d * 100, 2)} % gesetzt.`);
+      toast(`Abschlag für ${p.name} auf ${f.num(d * 100, 2)} % gesetzt.`);
     } catch (e) {
       toast(e.message);
     }
+  },
+  'pdisc-remove': async (val) => {
+    const rest = { ...state.settings.productDiscounts };
+    delete rest[val];
+    state.settings.productDiscounts = rest;
+    await saveSettings();
+    render();
+    toast('Eigener Abschlag entfernt, es gilt wieder der Abschlag des Metalls.');
   },
   'export-json': () => download(`gold-tracker-sicherung-${f.localIsoDate()}.json`, JSON.stringify(backupData(state), null, 1), 'application/json'),
   'export-csv-buys': () => download(`gold-tracker-kaeufe-${f.localIsoDate()}.csv`, f.toCsv(purchasesCsv(state.positions, ctx().bb)), 'text/csv;charset=utf-8'),
@@ -433,6 +441,17 @@ document.addEventListener('change', async (e) => {
   } else if (t.dataset.field === 'sort') {
     state.sort = t.value;
     render();
+  } else if (t.dataset.pdisc) {
+    const val = f.parseNumber(t.value);
+    if (!(val > -50 && val < 100)) {
+      toast('Bitte einen Abschlag zwischen −50 und 100 % eingeben.');
+      return render();
+    }
+    const id = t.dataset.pdisc;
+    state.settings.productDiscounts = { ...state.settings.productDiscounts, [id]: { ...state.settings.productDiscounts[id], discount: val / 100 } };
+    await saveSettings();
+    render();
+    toast('Gespeichert.');
   } else if (t.dataset.margin) {
     const [metal, key] = t.dataset.margin.split('.');
     const val = f.parseNumber(t.value);
@@ -490,6 +509,7 @@ async function init() {
   if (settings) {
     for (const m of METALS) state.settings.margins[m] = { ...DEFAULT_MARGINS[m], ...settings.margins?.[m] };
     if (settings.updatedAt) state.settings.updatedAt = settings.updatedAt;
+    state.settings.productDiscounts = settings.productDiscounts ?? {};
   }
   state.snap = snap ?? null;
   onRoute();

@@ -47,7 +47,11 @@ export function validateBackup(d) {
     if (x && num(x.discount) && num(x.premium)) margins[m] = { discount: x.discount, premium: x.premium };
   }
   const snap = d.snap?.perGram && Object.values(d.snap.perGram).every(num) ? d.snap : null;
-  const settings = { margins, ...(num(d.settings?.updatedAt) ? { updatedAt: d.settings.updatedAt } : {}) };
+  const productDiscounts = {};
+  for (const [id, x] of Object.entries(d.settings?.productDiscounts ?? {})) {
+    if (METALS.includes(x?.metal) && num(x.discount) && x.discount > -1 && x.discount < 1) productDiscounts[id] = { metal: x.metal, discount: x.discount };
+  }
+  const settings = { margins, productDiscounts, ...(num(d.settings?.updatedAt) ? { updatedAt: d.settings.updatedAt } : {}) };
   return { positions, history, settings, snap };
 }
 

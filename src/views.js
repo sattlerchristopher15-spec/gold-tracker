@@ -1,7 +1,7 @@
 // Screens as HTML strings. All user text goes through esc().
 import * as f from './format.js';
 import { METALS, METAL_NAMES, GROUP_NAMES, PRODUCTS, productById } from './products.js';
-import { positionStats, portfolio, saleResult, openQty, dayChange, historySince, purchaseHint, calibrateDiscount } from './calc.js';
+import { positionStats, portfolio, saleResult, openQty, dayChange, historySince, purchaseHint, calibrateDiscount, blendedDiscount } from './calc.js';
 import { SOURCE } from './prices.js';
 import { lineChart } from './charts.js';
 
@@ -68,6 +68,7 @@ export function overview(c) {
 <dl class="kv">
 <div><dt>Investiert</dt><dd>${f.eur(p.invested)}</dd></div>
 <div><dt>Positionen</dt><dd>${p.openCount}</dd></div>
+${(() => { const b = blendedDiscount(s.positions, s.snap?.perGram, bb); return b == null ? '' : `<div><dt>Ø Abschlag</dt><dd>${f.num(b * 100, 2)} %</dd></div>`; })()}
 ${METALS.filter((m) => p.fineGrams[m] > 0).map((m) => `<div><dt>Feingewicht ${METAL_NAMES[m]}</dt><dd>${f.grams(round(p.fineGrams[m]))}</dd></div>`).join('')}
 ${p.realized ? `<div><dt>Realisiert</dt><dd class="${cls(p.realized)}">${f.signedEur(p.realized)}</dd></div>` : ''}
 </dl></section>` : empty('Noch kein Kauf erfasst', 'Trag deinen ersten Kauf ein, dann siehst du hier, was er heute beim Verkauf bringt.');
@@ -192,7 +193,7 @@ export function draftProduct(d) {
 export function purchaseHintText(c, d) {
   const p = draftProduct(d);
   const qty = Number(d.qty);
-  const h = purchaseHint(f.parseNumber(d.paidTotal), (p?.fineGrams || 0) * (Number.isInteger(qty) ? qty : 0), c.bb?.[d.metal]);
+  const h = purchaseHint(f.parseNumber(d.paidTotal), (p?.fineGrams || 0) * (Number.isInteger(qty) ? qty : 0), (d.group !== 'custom' && c.bb?.byProduct?.[d.productId]) || c.bb?.[d.metal]);
   if (!h) return 'Gib Stückzahl und bezahlten Gesamtpreis ein, dann siehst du den Grammpreis.';
   if (h.overPct == null) return `Das sind ${f.eur(h.perGram)} pro Gramm. Der heutige Ankaufspreis ist noch nicht geladen.`;
   const word = h.overPct >= 0 ? 'über' : 'unter';
@@ -250,7 +251,13 @@ export function price(c) {
   const vals = pts.map((h) => h.perGram[s.chartMetal] * factor);
   const axis = vals.length > 1 ? `<div class="axis small muted"><span>${f.date(pts[0].date)}</span><span>min ${f.eur(Math.min(...vals))} · max ${f.eur(Math.max(...vals))}</span><span>${f.date(pts.at(-1).date)}</span></div>` : '';
 
-  const rows = [['1 oz Philharmoniker', (m) => productById(`phil-${m}-1 oz`).fineGrams], ['10 g', () => 10], ['100 g', () => 100]];
+  const rows = [['1 oz Philharmoniker', (m) => `phil-${m}-1 oz`], ['10 g', (m) => `bar-${m}-10`], ['100 g', (m) => `bar-${m}-100`]];
+  // own product discounts apply to the Ankauf column; bars that do not exist (e.g. 10 g platinum) use the metal price
+  const rowPrice = (m, id) => {
+    if (pg(m) == null) return null;
+    const p = productById(id(m)), grams = p?.fineGrams ?? Number(id(m).match(/-(\d+)$/)?.[1]);
+    return grams * ((side === 'buyback' && c.bb?.byProduct?.[p?.id]) || pg(m));
+  };
   return `${header(s, 'Preis')}
 <div class="seg wide" role="group" aria-label="Preisart">
 <button data-action="side" data-value="buyback" ${pressed(side === 'buyback')}>Ankauf</button>
@@ -263,7 +270,7 @@ export function price(c) {
 <section class="card">${lineChart(vals, { label: `Verlauf ${METAL_NAMES[s.chartMetal]} pro Gramm` })}${axis}</section>
 <h2 class="section">Beispielprodukte</h2>
 <section class="card table-wrap"><table><thead><tr><th>Produkt</th>${METALS.map((m) => `<th>${METAL_NAMES[m]}</th>`).join('')}</tr></thead>
-<tbody>${rows.map(([label, g]) => `<tr><td>${label}</td>${METALS.map((m) => `<td class="num">${f.eur(pg(m) == null ? null : pg(m) * g(m))}</td>`).join('')}</tr>`).join('')}</tbody></table></section>
+<tbody>${rows.map(([label, id]) => `<tr><td>${label}</td>${METALS.map((m) => `<td class="num">${f.eur(rowPrice(m, id))}</td>`).join('')}</tr>`).join('')}</tbody></table></section>
 <p class="muted small">Quelle: ${SOURCE}.${s.snap ? ` Stand: ${f.dateTime(s.snap.fetchedAt)}.` : ''} Ab- und Aufschläge änderst du in den Einstellungen.</p>`;
 }
 
@@ -275,7 +282,8 @@ export function calHint(c) {
   const price = f.parseNumber(s.cal.price);
   if (!(price > 0)) return `Trag den Ankaufspreis deines Händlers für ${esc(p.name)} ein.`;
   const d = calibrateDiscount(price, p.fineGrams, s.snap.perGram[p.metal]);
-  return `Neuer Abschlag für ${METAL_NAMES[p.metal]}: ${f.num(d * 100, 2)} % (bisher ${f.num(s.settings.margins[p.metal].discount * 100, 2)} %).`;
+  const before = s.settings.productDiscounts?.[p.id]?.discount ?? s.settings.margins[p.metal].discount;
+  return `Neuer Abschlag für ${esc(p.name)}: ${f.num(d * 100, 2)} % (bisher ${f.num(before * 100, 2)} %).`;
 }
 
 export function settings(c) {
@@ -288,13 +296,18 @@ export function settings(c) {
     .map((p) => `<option value="${esc(p.id)}" ${s.cal.productId === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</optgroup>`).join('');
   return `<header class="top"><h1>Einstellungen</h1>${priceBar(s)}</header>
 <h2 class="section">Ab- und Aufschläge</h2>
-<section class="card stack"><p class="muted small">Ankauf = Spot × (1 − Abschlag), Verkauf = Spot × (1 + Aufschlag).</p>${margins}</section>
+<section class="card stack"><p class="muted small">Ankauf = Spot × (1 − Abschlag), Verkauf = Spot × (1 + Aufschlag). Der Abschlag gilt für alle Produkte des Metalls ohne eigenen Abschlag.</p>${margins}
+${(() => {
+    const parts = METALS.map((m) => [m, blendedDiscount(s.positions, s.snap?.perGram, c.bb, m)]).filter(([, b]) => b != null);
+    return parts.length ? `<p class="small">Mischabschlag deines Bestands: ${parts.map(([m, b]) => `${METAL_NAMES[m]} ${f.num(b * 100, 2)} %`).join(' · ')}</p>` : '';
+  })()}</section>
 <h2 class="section">Kalibrieren</h2>
-<section class="card stack"><p class="muted small">Trag den echten Ankaufspreis deines Händlers ein. Die App rechnet daraus den Abschlag für dieses Metall neu aus.</p>
+<section class="card stack"><p class="muted small">Trag den echten Ankaufspreis deines Händlers für ein Produkt ein. Die App rechnet daraus einen eigenen Abschlag für genau dieses Produkt aus.</p>
 <label>Produkt<select data-cal="productId">${groups}</select></label>
 <label>Ankaufspreis des Händlers (€)<input inputmode="decimal" data-cal="price" value="${esc(s.cal.price)}" placeholder="z. B. 3.793,92"></label>
 <p class="hint" id="cal-hint" aria-live="polite">${calHint(c)}</p>
-<button class="btn primary" data-action="calibrate" ${s.snap ? '' : 'disabled'}>Abschlag übernehmen</button></section>
+<button class="btn primary" data-action="calibrate" ${s.snap ? '' : 'disabled'}>Abschlag übernehmen</button>
+${productDiscountList(s)}</section>
 <h2 class="section">Sicherung</h2>
 <section class="card stack"><p class="muted small">Deine Daten liegen nur auf diesem Gerät. Sichere sie regelmäßig als Datei.</p>
 <button class="btn" data-action="export-json">Sicherung exportieren (JSON)</button>
@@ -347,4 +360,16 @@ function syncSection(s) {
 <button class="btn ghost" data-action="sync-stop">Sync auf diesem Gerät beenden</button>
 <button class="btn danger" data-action="sync-delete">Sync-Daten vom Server löschen</button>
 </section>`;
+}
+
+function productDiscountList(s) {
+  const entries = Object.entries(s.settings.productDiscounts ?? {});
+  if (!entries.length) return '';
+  return `<h3>Eigene Abschläge je Produkt</h3>
+${entries.map(([id, x]) => {
+    const name = esc(productById(id)?.name ?? id);
+    return `<div class="pd-row"><span>${name}</span>
+<input inputmode="decimal" data-pdisc="${esc(id)}" value="${f.num(x.discount * 100, 2)}" aria-label="Abschlag in % für ${name}"><span class="muted">%</span>
+<button class="btn-icon" data-action="pdisc-remove" data-value="${esc(id)}" aria-label="Eigenen Abschlag für ${name} entfernen">×</button></div>`;
+  }).join('')}`;
 }
